@@ -1,35 +1,38 @@
 ﻿using MySql.Data.MySqlClient;
 using System;
-using System.Collections.Generic;
-using System.ComponentModel;
 using System.Data;
 using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace Курсова_Робота
 {
     public partial class RegisterForm : Form
     {
+        // --- Константи (вирішення проблеми Magic Strings) ---
+        private const string NamePlaceholder = "Введіть ім'я";
+        private const string SurnamePlaceholder = "Введіть прізвище";
+        private const string LoginPlaceholder = "Введіть логін";
+
+        private Point lastPoint;
+
         public RegisterForm()
         {
             InitializeComponent();
 
-            NameLine.Text = "Введіть ім'я";
+            NameLine.Text = NamePlaceholder;
             NameLine.ForeColor = Color.Gray;
 
-            Surname.Text = "Введіть прізвище";
+            Surname.Text = SurnamePlaceholder;
             Surname.ForeColor = Color.Gray;
 
-            Login.Text = "Введіть логін";
+            Login.Text = LoginPlaceholder;
             Login.ForeColor = Color.Gray;
         }
 
+        // --- Об'єднання дублюючих методів ---
         private void Exit_Click(object sender, EventArgs e)
         {
-            this.Close();
+            Application.Exit();
         }
 
         private void Exit_MouseEnter(object sender, EventArgs e)
@@ -41,8 +44,8 @@ namespace Курсова_Робота
         {
             Exit.ForeColor = Color.White;
         }
-        Point lastPoint;
 
+        // Цей метод тепер використовується і для Main, і для Up панелей
         private void Main_MouseMove(object sender, MouseEventArgs e)
         {
             if (e.Button == MouseButtons.Left)
@@ -57,28 +60,10 @@ namespace Курсова_Робота
             lastPoint = new Point(e.X, e.Y);
         }
 
-        private void Up_MouseMove(object sender, MouseEventArgs e)
-        {
-            if (e.Button == MouseButtons.Left)
-            {
-                this.Left += e.X - lastPoint.X;
-                this.Top += e.Y - lastPoint.Y;
-            }
-        }
-
-        private void Up_MouseDown(object sender, MouseEventArgs e)
-        {
-            lastPoint = new Point(e.X, e.Y);
-        }
-
-        private void Exit_Click_1(object sender, EventArgs e)
-        {
-            Application.Exit();
-        }
-
+        // --- Виправлення помилок Copy-Paste ---
         private void NameLine_Enter(object sender, EventArgs e)
         {
-            if (NameLine.Text == "Введіть ім'я")
+            if (NameLine.Text == NamePlaceholder)
             {
                 NameLine.Text = "";
                 NameLine.ForeColor = Color.Black;
@@ -89,14 +74,14 @@ namespace Курсова_Робота
         {
             if (string.IsNullOrEmpty(NameLine.Text))
             {
-                NameLine.Text = "Введіть ім'я";
+                NameLine.Text = NamePlaceholder;
                 NameLine.ForeColor = Color.Gray;
             }
         }
 
         private void Surname_Enter(object sender, EventArgs e)
         {
-            if (Surname.Text == "Введіть прізвище")
+            if (Surname.Text == SurnamePlaceholder)
             {
                 Surname.Text = "";
                 Surname.ForeColor = Color.Black;
@@ -105,16 +90,16 @@ namespace Курсова_Робота
 
         private void Surname_Leave(object sender, EventArgs e)
         {
-            if (string.IsNullOrEmpty(NameLine.Text))
+            if (string.IsNullOrEmpty(Surname.Text)) // Виправлено: перевіряється Surname
             {
-                Surname.Text = "Введіть прізвище";
+                Surname.Text = SurnamePlaceholder;
                 Surname.ForeColor = Color.Gray;
             }
         }
 
         private void Login_Enter(object sender, EventArgs e)
         {
-            if (Login.Text == "Введіть логін")
+            if (Login.Text == LoginPlaceholder)
             {
                 Login.Text = "";
                 Login.ForeColor = Color.Black;
@@ -123,16 +108,23 @@ namespace Курсова_Робота
 
         private void Login_Leave(object sender, EventArgs e)
         {
-            if (string.IsNullOrEmpty(NameLine.Text))
+            if (string.IsNullOrEmpty(Login.Text)) // Виправлено: перевіряється Login
             {
-                Login.Text = "Введіть логін";
+                Login.Text = LoginPlaceholder;
                 Login.ForeColor = Color.Gray;
             }
         }
+
+        // --- Логіка реєстрації ---
         private void Registration_Click(object sender, EventArgs e)
         {
-            CheckIntroductionFields();
-            StopCheckIfUserExist();
+            // Виправлено логіку: тепер перевірки реально зупиняють реєстрацію
+            if (!CheckIntroductionFields())
+                return;
+
+            if (IsUserExist())
+                return;
+
             DB db;
             MySqlCommand command;
             ConnectionDB(out db, out command);
@@ -141,7 +133,7 @@ namespace Курсова_Робота
             db.CloseConnection();
         }
 
-        public Boolean IsUserExist()
+        public bool IsUserExist()
         {
             DataTable table = ConnectionWithDB();
             return CheckExistenceUser(table);
@@ -177,44 +169,41 @@ namespace Курсова_Робота
             db = new DB();
             command = new MySqlCommand("INSERT INTO `users` (`Login`, `Password`, `Name`, `Surname`) VALUES (@login, @password, @name, @surname)", db.GetConnection());
             command.Parameters.Add("@login", MySqlDbType.VarChar).Value = Login.Text;
-            command.Parameters.Add("@password", MySqlDbType.VarChar).Value = Password.Text;
+            command.Parameters.Add("@password", MySqlDbType.VarChar).Value = Password.Text; // Важливо: тут використовується Password.Text
             command.Parameters.Add("@name", MySqlDbType.VarChar).Value = NameLine.Text;
             command.Parameters.Add("@surname", MySqlDbType.VarChar).Value = Surname.Text;
 
             db.OpenConnection();
         }
 
-        private void StopCheckIfUserExist()
+        // Метод змінено на bool, щоб коректно керувати потоком
+        private bool CheckIntroductionFields()
         {
-            if (IsUserExist())
-                return;
-        }
-
-        private void CheckIntroductionFields()
-        {
-            if (NameLine.Text == "Введіть ім'я")
+            if (NameLine.Text == NamePlaceholder || string.IsNullOrEmpty(NameLine.Text))
             {
                 MessageBox.Show("Введіть ім'я!");
-                return;
+                return false;
             }
 
-            if (Surname.Text == "Введіть прізвище")
+            if (Surname.Text == SurnamePlaceholder || string.IsNullOrEmpty(Surname.Text))
             {
                 MessageBox.Show("Введіть прізвище!");
-                return;
+                return false;
             }
 
-            if (Login.Text == "Введіть логін")
+            if (Login.Text == LoginPlaceholder || string.IsNullOrEmpty(Login.Text))
             {
                 MessageBox.Show("Введіть логін!");
-                return;
+                return false;
             }
 
-            if (string.IsNullOrEmpty(NameLine.Text))
+            if (string.IsNullOrEmpty(Password.Text)) // Виправлено: перевіряється Password
             {
                 MessageBox.Show("Введіть пароль!");
-                return;
+                return false;
             }
+
+            return true;
         }
 
         private static bool CheckExistenceUser(DataTable table)
@@ -224,16 +213,13 @@ namespace Курсова_Робота
                 MessageBox.Show("Такий користувач вже існує!\nВведіть інший логін!");
                 return true;
             }
-            else
-                return false;
+            return false;
         }
 
         private DataTable ConnectionWithDB()
         {
             DB db = new DB();
-
             DataTable table = new DataTable();
-
             MySqlDataAdapter adapter = new MySqlDataAdapter();
 
             MySqlCommand command = new MySqlCommand("SELECT * FROM `users` WHERE `Login` = @UL", db.GetConnection());
