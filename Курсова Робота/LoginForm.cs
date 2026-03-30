@@ -1,23 +1,22 @@
 ﻿using MySql.Data.MySqlClient;
 using System;
-using System.Collections.Generic;
-using System.ComponentModel;
 using System.Data;
 using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace Курсова_Робота
 {
     public partial class LoginForm : Form
     {
+        private Point lastPoint;
+
         public LoginForm()
         {
             InitializeComponent();
-            this.Password.AutoSize = false;
-            this.Password.Size = new Size(this.Password.Size.Width, 64);
+
+            // Прибрано зайве використання "this."
+            Password.AutoSize = false;
+            Password.Size = new Size(Password.Size.Width, 64);
         }
 
         private void Exit_Click(object sender, EventArgs e)
@@ -34,7 +33,9 @@ namespace Курсова_Робота
         {
             Exit.ForeColor = Color.White;
         }
-        Point lastPoint;
+
+        // --- Об'єднання дублюючих методів ---
+        // Цей метод тепер використовується і для Main, і для Up панелей
         private void Main_MouseMove(object sender, MouseEventArgs e)
         {
             if (e.Button == MouseButtons.Left)
@@ -49,31 +50,13 @@ namespace Курсова_Робота
             lastPoint = new Point(e.X, e.Y);
         }
 
-        private void Up_MouseMove(object sender, MouseEventArgs e)
-        {
-            if (e.Button == MouseButtons.Left)
-            {
-                this.Left += e.X - lastPoint.X;
-                this.Top += e.Y - lastPoint.Y;
-            }
-        }
-
-        private void Up_MouseDown(object sender, MouseEventArgs e)
-        {
-            lastPoint = new Point(e.X, e.Y);
-        }
-
         private void Login_click_Click(object sender, EventArgs e)
         {
-            String LogUser = Login.Text;
-            String PassUser = Password.Text;
-            DataTable table;
-            MySqlDataAdapter adapter;
-            MySqlCommand command;
-            ConnectWithDB(LogUser, PassUser, out table, out adapter, out command);
+            string logUser = Login.Text;
+            string passUser = Password.Text;
 
-            adapter.SelectCommand = command;
-            adapter.Fill(table);
+            // Логіка підключення стала набагато чистішою
+            DataTable table = AuthenticateUserInDB(logUser, passUser);
             UserAuthorization(table);
         }
 
@@ -103,18 +86,26 @@ namespace Курсова_Робота
                 game.Show();
             }
             else
+            {
                 MessageBox.Show("На жаль, користувача не знайдено :(\nПовторіть спробу!");
+            }
         }
 
-        private static void ConnectWithDB(string LogUser, string PassUser, out DataTable table, out MySqlDataAdapter adapter, out MySqlCommand command)
+        // --- Виправлення "Lazy Method" та заплутаних out параметрів ---
+        private static DataTable AuthenticateUserInDB(string logUser, string passUser)
         {
             DB db = new DB();
+            DataTable table = new DataTable();
+            MySqlDataAdapter adapter = new MySqlDataAdapter();
 
-            table = new DataTable();
-            adapter = new MySqlDataAdapter();
-            command = new MySqlCommand("SELECT * FROM `users` WHERE `Login` = @UL AND `Password` = @UP", db.GetConnection());
-            command.Parameters.Add("@UL", MySqlDbType.VarChar).Value = LogUser;
-            command.Parameters.Add("@UP", MySqlDbType.VarChar).Value = PassUser;
+            MySqlCommand command = new MySqlCommand("SELECT * FROM `users` WHERE `Login` = @UL AND `Password` = @UP", db.GetConnection());
+            command.Parameters.Add("@UL", MySqlDbType.VarChar).Value = logUser;
+            command.Parameters.Add("@UP", MySqlDbType.VarChar).Value = passUser;
+
+            adapter.SelectCommand = command;
+            adapter.Fill(table);
+
+            return table;
         }
     }
 }
