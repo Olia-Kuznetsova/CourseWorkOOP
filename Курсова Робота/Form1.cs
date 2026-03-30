@@ -13,16 +13,35 @@ namespace Курсова_Робота
 {
     public partial class Form1 : Form
     {
+        // --- Константи (вирішення проблеми Magic Numbers) ---
+        private const int RoadSpeed = 10;
+        private const int OpponentSpeed = 7;
+        private const int CoinSpeed = 7;
+        private const int PlayerSpeed = 13;
+        private const int RoadBottomBoundary = 650;
+        private const int PlayerLeftBoundary = 150;
+        private const int PlayerRightBoundary = 700;
+        private const int Opponent1SpawnMin = 150;
+        private const int Opponent1SpawnMax = 299;
+        private const int Opponent2SpawnMin = 301;
+        private const int Opponent2SpawnMax = 560;
+        private const int CoinSpawnMin = 150;
+        private const int CoinSpawnMax = 560;
+
+        // --- Основні змінні ---
         private SoundPlayer _player;
         private List<Record> records;
-        private Point pos;
-        private bool traffic, lose = false;
+        private bool lose = false;
         private int coins = 0;
         private int level = 1;
+
+        // Єдиний екземпляр Random для всієї форми
+        private readonly Random _random = new Random();
+
         public Form1()
         {
             InitializeComponent();
-            
+
             Lose.Visible = false;
             Restart.Visible = false;
 
@@ -45,20 +64,20 @@ namespace Курсова_Робота
 
         private void Form1_KeyPress(object sender, KeyPressEventArgs e)
         {
-            if(e.KeyChar==(char)Keys.Escape)
+            if (e.KeyChar == (char)Keys.Escape)
                 Application.Exit();
         }
 
         private void Timer_Tick(object sender, EventArgs e)
         {
-            int speed = 10;
-            Road.Top += speed;
-            Road2.Top += speed;
-            int carspeed = 7;
-            Opponent1.Top += carspeed;
-            Opponent2.Top += carspeed;
-            int cointime = 7;
-            Coin.Top += cointime;
+            Road.Top += RoadSpeed;
+            Road2.Top += RoadSpeed;
+
+            Opponent1.Top += OpponentSpeed;
+            Opponent2.Top += OpponentSpeed;
+
+            Coin.Top += CoinSpeed;
+
             RandEmersionCoin();
             RoadAnimation();
             RandEmersionOpponent1();
@@ -67,16 +86,14 @@ namespace Курсова_Робота
             PlayerCollectCoin();
         }
 
-        
-
         private void Form1_KeyDown(object sender, KeyEventArgs e)
         {
             if (lose) return;
-            int speed = 13;
-            if ((e.KeyCode == Keys.Left || e.KeyCode == Keys.A) && Player.Left > 150)
-                Player.Left -= speed;
-            else if ((e.KeyCode == Keys.Right || e.KeyCode == Keys.D) && Player.Right < 700)
-                Player.Left += speed;
+
+            if ((e.KeyCode == Keys.Left || e.KeyCode == Keys.A) && Player.Left > PlayerLeftBoundary)
+                Player.Left -= PlayerSpeed;
+            else if ((e.KeyCode == Keys.Right || e.KeyCode == Keys.D) && Player.Right < PlayerRightBoundary)
+                Player.Left += PlayerSpeed;
         }
 
         private void Exit_Click(object sender, EventArgs e)
@@ -170,7 +187,7 @@ namespace Курсова_Робота
             lose = false;
             coins = 0;
             level = 1;
-            Score.Text = "Score:0";
+            Score.Text = "Score: 0";
             Level.Text = "Рівень: 1";
             Coin.Top = -500;
             Pause.Visible = true;
@@ -179,6 +196,7 @@ namespace Курсова_Робота
             ShowRecordsButton.Visible = false;
             _player.PlayLooping();
         }
+
         private void SaveRecord()
         {
             if (lose)
@@ -206,7 +224,10 @@ namespace Курсова_Робота
 
         private void StopMusic()
         {
-            StopMusicIfLose();
+            if (_player != null)
+            {
+                _player.Stop();
+            }
         }
 
         private void Form1_FormClosing(object sender, FormClosingEventArgs e)
@@ -219,15 +240,14 @@ namespace Курсова_Робота
             if (Player.Bounds.IntersectsWith(Coin.Bounds))
             {
                 coins++;
-                Score.Text = "Score:" + coins.ToString();
+                Score.Text = $"Score: {coins}";
                 if (coins % 10 == 0)
                 {
                     level++;
-                    Level.Text = "Рівень: " + level.ToString();
+                    Level.Text = $"Рівень: {level}";
                 }
                 Coin.Top = -50;
-                Random rand = new Random();
-                Coin.Left = rand.Next(150, 560);
+                Coin.Left = _random.Next(CoinSpawnMin, CoinSpawnMax);
             }
         }
 
@@ -249,40 +269,37 @@ namespace Курсова_Робота
 
         private void RandEmersionOpponent2()
         {
-            if (Opponent2.Top >= 650)
+            if (Opponent2.Top >= RoadBottomBoundary)
             {
                 Opponent2.Top = -400;
-                Random rand = new Random();
-                Opponent2.Left = rand.Next(301, 560);
+                Opponent2.Left = _random.Next(Opponent2SpawnMin, Opponent2SpawnMax);
             }
         }
 
         private void RandEmersionOpponent1()
         {
-            if (Opponent1.Top >= 650)
+            if (Opponent1.Top >= RoadBottomBoundary)
             {
                 Opponent1.Top = -130;
-                Random rand = new Random();
-                Opponent1.Left = rand.Next(150, 299);
+                Opponent1.Left = _random.Next(Opponent1SpawnMin, Opponent1SpawnMax);
             }
         }
 
         private void RoadAnimation()
         {
-            if (Road.Top >= 650)
+            if (Road.Top >= RoadBottomBoundary)
             {
                 Road.Top = 0;
-                Road2.Top = -650;
+                Road2.Top = -RoadBottomBoundary;
             }
         }
 
         private void RandEmersionCoin()
         {
-            if (Coin.Top >= 650)
+            if (Coin.Top >= RoadBottomBoundary)
             {
                 Coin.Top = -50;
-                Random rand = new Random();
-                Coin.Left = rand.Next(150, 560);
+                Coin.Left = _random.Next(CoinSpawnMin, CoinSpawnMax);
             }
         }
 
@@ -327,18 +344,10 @@ namespace Курсова_Робота
 
         private void PresentRecordsTable(StringBuilder sb)
         {
-            sb.AppendLine("Name       Score");
+            sb.AppendLine("Name        Score");
             foreach (var record in records)
             {
-                sb.AppendLine($"{record.PlayerName}            {record.Score}");
-            }
-        }
-
-        private void StopMusicIfLose()
-        {
-            if (_player != null)
-            {
-                _player.Stop();
+                sb.AppendLine($"{record.PlayerName}             {record.Score}");
             }
         }
     }
